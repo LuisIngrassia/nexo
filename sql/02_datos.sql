@@ -3,7 +3,20 @@ GO
 
 /* ================================================================
    DATOS DE PRUEBA
-   Fecha de referencia: 2026-11-15.
+   Fecha de referencia ("hoy"): 2026-11-15. Ningun hecho consumado es posterior.
+
+   IDs: se ejecuta sobre las tablas recien creadas por 01_estructura.sql
+   (IDENTITY desde 1). Cada INSERT respeta el orden de las FK y las filas se
+   listan en el orden de su ID, asi que los IDs que se referencian
+   (id_carrera, id_estudiante, id_oferta, id_postulacion, id_practica, etc.)
+   quedan garantizados. Si se vuelve a ejecutar, recrear la base antes.
+
+   Auditoria_Cambios: los triggers son AFTER UPDATE, asi que un INSERT no los
+   dispara. Se cargan a mano filas de Seguimiento y Evaluacion (correcciones
+   de estado coherentes con el valor final de cada fila).
+
+   Mapa de IDs usado por todo el script:
+     Practica k = Postulacion k (k = 1..11); Estudiante k <-> Carrera k (k = 1..10).
    ================================================================ */
 
 
@@ -20,7 +33,7 @@ VALUES
     ('Comercio Internacional', 'FACE', 'Plan 2025', 'GRADO'),
     ('Ingeniería Industrial', 'FAIN', 'Plan 2026', 'GRADO');
 
--- Materias por carrera
+-- Materias: carrera n tiene los ids 2n-1 y 2n
 INSERT INTO Materia (id_carrera, codigo, nombre)
 VALUES
     (1, 'INF101', 'Programación I'),
@@ -59,7 +72,8 @@ VALUES
     ('10011', 'Karina', 'Vega', 'karina.vega@ejemplo.edu'),
     ('10012', 'Lucas', 'Benítez', 'lucas.benitez@ejemplo.edu');
 
--- Inscripciones a carreras
+-- Ana (1): EGRESADA en Sistemas y ACTIVA en Informática. Diego (4): ACTIVO en Contador y en Administración.
+-- Karina (11): EGRESADA. Lucas (12): INACTIVO.
 INSERT INTO Estudiante_Carrera (id_estudiante, id_carrera, anio_ingreso, estado)
 VALUES
     (1, 1, 2023, 'ACTIVO'),
@@ -77,7 +91,7 @@ VALUES
     (11, 3, 2018, 'EGRESADO'),
     (12, 2, 2020, 'INACTIVO');
 
--- Materias aprobadas
+-- Avance variado: Ana 100% en Sistemas y 50% en Informática; Diego 50% en Contador y 0% en Administración.
 INSERT INTO Estudiante_Materia (id_estudiante, id_materia, fecha_aprobacion)
 VALUES
     (1, 3, '2020-07-15'), (1, 4, '2021-07-15'), (1, 1, '2024-07-15'),
@@ -121,7 +135,7 @@ VALUES
     (11, 3, 3), (11, 10, 2),
     (12, 1, 1);
 
--- Empresas
+-- Empresa 11: PROSPECTO sin convenio. Empresa 12: SUSPENDIDA.
 INSERT INTO Empresa (cuit, razon_social, sector, tamano, ciudad, estado_vinculo)
 VALUES
     ('30-10000001-1', 'Datos del Sur SA', 'Tecnología', 'MEDIANA', 'CABA', 'ACTIVA'),
@@ -137,7 +151,7 @@ VALUES
     ('30-10000011-1', 'Servicios del Centro SRL', 'Servicios', 'PEQUEÑA', 'CABA', 'PROSPECTO'),
     ('30-10000012-2', 'Textil Andina SA', 'Industria textil', 'MEDIANA', 'Mendoza', 'SUSPENDIDA');
 
--- Convenios
+-- Convenio 4: VENCIDO (termino 2025-12-31). Convenio 11: SUSPENDIDO (empresa 12). El resto VIGENTE.
 INSERT INTO Convenio (id_empresa, fecha_inicio, fecha_fin, estado, objetivo, cupos_referenciales)
 VALUES
     (1, '2026-01-01', '2028-12-31', 'VIGENTE', 'Prácticas de datos', 5),
@@ -152,7 +166,7 @@ VALUES
     (10, '2026-01-01', '2028-12-31', 'VIGENTE', 'Prácticas industriales', 6),
     (12, '2025-03-01', '2027-02-28', 'SUSPENDIDO', 'Prácticas de producción textil', 2);
 
--- Ofertas
+-- Ofertas 11 y 12: BORRADOR (fecha_publicacion NULL); la 11 sin convenio. Ofertas 3, 4 y 8: CERRADA. Oferta 13: CANCELADA.
 INSERT INTO Oferta
     (id_empresa, id_convenio, titulo, descripcion, fecha_publicacion,
      fecha_cierre, vacantes, modalidad, jornada, estado)
@@ -212,7 +226,9 @@ VALUES
     (12, 1, 3, 1), (12, 2, 2, 0),
     (13, 3, 1, 0);
 
--- Postulaciones
+-- Postulaciones: 1-10 SELECCIONADA (una por estudiante/oferta), 11 SELECCIONADA (Diego, 2da carrera),
+-- 12 RECHAZADA tras entrevista, 13 EN_REVISION, 14 ENTREVISTA, 15 RETIRADA, 16 RECIBIDA, 17 RECHAZADA sin entrevista.
+-- Selecciones por oferta: o1 1/2, o2 1/2, o3 1/1, o4 1/1, o5 2/2 (Elena y Diego), o6 1/2, o7 1/2, o8 1/1, o9 1/2, o10 1/2.
 INSERT INTO Postulacion
     (id_estudiante, id_oferta, id_carrera, fecha, estado, origen, observaciones)
 VALUES
@@ -234,7 +250,7 @@ VALUES
     (10, 5, 10, '2026-11-12 16:00', 'RECIBIDA', 'REFERIDO', 'Postulación recibida'),
     (1, 2, 1, '2026-08-01 10:00', 'RECHAZADA', 'PORTAL', 'Postulación desde el portal');
 
--- Historial de postulaciones
+-- Historial legal segun la maquina de estados; cada cambio es posterior a la oferta y a la postulacion.
 INSERT INTO Postulacion_Estado_Historial
     (id_postulacion, estado_anterior, estado_nuevo, fecha_cambio, motivo)
 VALUES
@@ -299,7 +315,7 @@ VALUES
     (17, 'RECIBIDA', 'EN_REVISION', '2026-08-04 11:00', 'Perfil enviado a la empresa'),
     (17, 'EN_REVISION', 'RECHAZADA', '2026-08-12 12:00', 'Pertinencia baja: falta la competencia obligatoria Gestión de proyectos');
 
--- Entrevistas
+-- La entrevista de la postulacion 14 (id 15) es futura (PENDIENTE): aun no es un hecho consumado.
 INSERT INTO Entrevista (id_postulacion, fecha, etapa, resultado, devolucion)
 VALUES
     (1, '2026-08-05 10:00', 'GENERAL', 'APROBADA', 'Perfil adecuado'),
@@ -318,7 +334,8 @@ VALUES
     (12, '2026-08-06 10:00', 'TECNICA', 'RECHAZADA', 'Nivel de SQL insuficiente'),
     (14, '2026-11-18 10:00', 'TECNICA', 'PENDIENTE', 'Entrevista programada');
 
--- Prácticas
+-- Practica k = Postulacion k. 1,2,5,7,9,10 EN_CURSO; 3,4,6 FINALIZADA; 8 INTERRUMPIDA; 11 PLANIFICADA.
+-- Una sola practica activa por estudiante: Diego (4) tiene la 4 FINALIZADA (2025) y la 11 PLANIFICADA.
 INSERT INTO Practica
     (id_postulacion, fecha_inicio, fecha_fin_prevista, fecha_fin_real,
      horas_semanales, modalidad, estado, motivo_cierre)
@@ -335,7 +352,8 @@ VALUES
     (10, '2026-10-01', '2027-03-31', NULL, 24, 'PRESENCIAL', 'EN_CURSO', NULL),
     (11, '2026-12-01', '2027-05-31', NULL, 20, 'HIBRIDA', 'PLANIFICADA', NULL);
 
--- Historial de prácticas
+-- Cada practica: NULL->PLANIFICADA (alta, posterior a la seleccion) y PLANIFICADA->EN_CURSO (fecha de inicio);
+-- las cerradas suman el cierre. Nada posterior a una interrupcion.
 INSERT INTO Historial_Practica
     (id_practica, estado_anterior, estado_nuevo, fecha_cambio, motivo)
 VALUES
@@ -365,7 +383,9 @@ VALUES
     (10, 'PLANIFICADA', 'EN_CURSO', '2026-10-01 08:00', 'Inicio de la práctica'),
     (11, NULL, 'PLANIFICADA', '2026-11-10 10:00', 'Práctica creada tras la selección');
 
--- Seguimientos
+-- Ultimo seguimiento: practica 2 EN_OBSERVACION (revision vencida), practica 7 REQUIERE_INTERVENCION (revision vencida,
+-- aparece en la vista de intervencion); practica 9 tuvo REQUIERE_INTERVENCION pero el ULTIMO es SIN_NOVEDADES (no aparece);
+-- practica 8 REQUIERE_INTERVENCION pero INTERRUMPIDA (no aparece).
 INSERT INTO Seguimiento
     (id_practica, fecha, tipo_seguimiento, origen_feedback,
      estado_seguimiento, observaciones, intervencion_facultad, proxima_revision)
@@ -394,7 +414,9 @@ VALUES
     (9, '2026-11-02', 'PERIODICO', 'AMBOS', 'SIN_NOVEDADES', 'Accesos resueltos', NULL, '2026-12-02'),
     (10, '2026-10-15', 'INICIAL', 'AMBOS', 'SIN_NOVEDADES', 'Inicio normal', NULL, '2026-11-30');
 
--- Evaluaciones
+-- Practicas FINALIZADA (3, 4, 6): PARCIAL y FINAL de ESTUDIANTE y de EMPRESA.
+-- La 8 (INTERRUMPIDA) solo tiene evaluaciones PARCIAL anteriores a la interrupcion.
+-- Estudiante cargan puntaje_satisfaccion; Empresa carga puntaje_desempeno.
 INSERT INTO Evaluacion
     (id_practica, fecha, tipo_evaluador, instancia, puntaje_desempeno,
      puntaje_satisfaccion, resultado, comentarios)
@@ -426,7 +448,7 @@ VALUES
     (10, '2026-11-10 11:00', 'ESTUDIANTE', 'PARCIAL', NULL, 4, 'SATISFACTORIA', 'Buen inicio'),
     (10, '2026-11-10 11:30', 'EMPRESA', 'PARCIAL', 4, NULL, 'SATISFACTORIA', 'Buen inicio');
 
--- Auditoría de cambios
+-- Solo Seguimiento y Evaluacion; el valor_nuevo coincide con el valor final de la fila (ids por orden de insercion).
 INSERT INTO Auditoria_Cambios
     (tabla, id_registro, fecha, valor_anterior, valor_nuevo)
 VALUES
