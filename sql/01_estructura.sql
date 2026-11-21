@@ -1,14 +1,12 @@
 /* ================================================================
    NexoAcademico - 01_estructura.sql
-   Tablas, vistas, función, procedimientos, triggers e índices.
-   Requiere la base creada por 00_crear_base.sql.
    ================================================================ */
 
 USE NexoAcademico;
 GO
 
 /* ================================================================
-   1. TABLAS (en orden de dependencias de FK)
+   1. TABLAS
    ================================================================ */
 
 CREATE TABLE Carrera (
@@ -38,7 +36,7 @@ CREATE TABLE Materia (
 );
 GO
 
--- La carrera, el año de ingreso y el estado académico pasan a Estudiante_Carrera.
+-- Estudiantes
 CREATE TABLE Estudiante (
     id_estudiante INT IDENTITY(1,1) NOT NULL,
     legajo VARCHAR(20) NOT NULL,
@@ -52,7 +50,7 @@ CREATE TABLE Estudiante (
 );
 GO
 
--- Un estudiante puede cursar varias carreras.
+-- Carreras por estudiante
 CREATE TABLE Estudiante_Carrera (
     id_estudiante INT NOT NULL,
     id_carrera INT NOT NULL,
@@ -95,7 +93,7 @@ CREATE TABLE Competencia (
 );
 GO
 
--- Competencias declaradas por el estudiante (no validadas).
+-- Competencias declaradas
 CREATE TABLE Estudiante_Competencia (
     id_estudiante INT NOT NULL,
     id_competencia INT NOT NULL,
@@ -136,14 +134,13 @@ CREATE TABLE Convenio (
     fecha_fin DATE NULL,
     estado VARCHAR(15) NOT NULL,
     objetivo VARCHAR(500) NOT NULL,
-    cupos_referenciales INT NULL,  -- orientativo, no limita prácticas
+    cupos_referenciales INT NULL,
 
     CONSTRAINT PK_Convenio PRIMARY KEY (id_convenio),
     CONSTRAINT CK_Convenio_Fechas
         CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio),
     CONSTRAINT CK_Convenio_Estado
         CHECK (estado IN ('VIGENTE', 'VENCIDO', 'SUSPENDIDO')),
-    -- Coherencia estado/fecha: un convenio vencido tiene fecha de fin.
     CONSTRAINT CK_Convenio_Vencido
         CHECK (estado <> 'VENCIDO' OR fecha_fin IS NOT NULL),
     CONSTRAINT CK_Convenio_Cupos
@@ -155,7 +152,7 @@ CREATE TABLE Convenio (
 );
 GO
 
--- fecha_publicacion es NULL en borradores; la fija usp_PublicarOferta.
+-- Ofertas
 CREATE TABLE Oferta (
     id_oferta INT IDENTITY(1,1) NOT NULL,
     id_empresa INT NOT NULL,
@@ -186,7 +183,7 @@ CREATE TABLE Oferta (
 );
 GO
 
--- Carreras destinatarias de la oferta, con su pertinencia.
+-- Pertinencia de la oferta por carrera
 CREATE TABLE Oferta_Carrera (
     id_oferta INT NOT NULL,
     id_carrera INT NOT NULL,
@@ -220,8 +217,7 @@ CREATE TABLE Oferta_Competencia (
 );
 GO
 
--- id_carrera: carrera por la que se postula. Las dos FK compuestas garantizan
--- que el estudiante cursa esa carrera y que la oferta está dirigida a ella.
+-- Postulaciones
 CREATE TABLE Postulacion (
     id_postulacion INT IDENTITY(1,1) NOT NULL,
     id_estudiante INT NOT NULL,
@@ -241,7 +237,6 @@ CREATE TABLE Postulacion (
         )),
     CONSTRAINT CK_Postulacion_Origen
         CHECK (origen IN ('CV', 'PORTAL', 'REFERIDO', 'FERIA')),
-    -- Las FK compuestas ya garantizan que existan el estudiante y la oferta.
     CONSTRAINT FK_Postulacion_EstudianteCarrera FOREIGN KEY (id_estudiante, id_carrera)
         REFERENCES Estudiante_Carrera (id_estudiante, id_carrera),
     CONSTRAINT FK_Postulacion_OfertaCarrera FOREIGN KEY (id_oferta, id_carrera)
@@ -313,7 +308,6 @@ CREATE TABLE Practica (
         CHECK (modalidad IN ('PRESENCIAL', 'REMOTA', 'HIBRIDA')),
     CONSTRAINT CK_Practica_Estado
         CHECK (estado IN ('PLANIFICADA', 'EN_CURSO', 'FINALIZADA', 'INTERRUMPIDA')),
-    -- Coherencia: solo las prácticas terminadas tienen fecha de fin real.
     CONSTRAINT CK_Practica_FinReal
         CHECK ((estado IN ('FINALIZADA', 'INTERRUMPIDA') AND fecha_fin_real IS NOT NULL)
             OR (estado IN ('PLANIFICADA', 'EN_CURSO') AND fecha_fin_real IS NULL)),
@@ -322,7 +316,7 @@ CREATE TABLE Practica (
 );
 GO
 
--- Cambios de estado de la práctica; lo cargan los procedimientos.
+-- Historial de prácticas
 CREATE TABLE Historial_Practica (
     id_historial INT IDENTITY(1,1) NOT NULL,
     id_practica INT NOT NULL,
@@ -371,7 +365,7 @@ CREATE TABLE Seguimiento (
 );
 GO
 
--- instancia distingue la evaluación PARCIAL de la FINAL.
+-- Evaluaciones parciales y finales
 CREATE TABLE Evaluacion (
     id_evaluacion INT IDENTITY(1,1) NOT NULL,
     id_practica INT NOT NULL,
@@ -418,7 +412,7 @@ GO
    2. VISTAS
    ================================================================ */
 
--- Avance por (estudiante, carrera): materias activas aprobadas sobre el total.
+-- Avance académico por carrera
 CREATE VIEW vw_AvanceAcademico
 AS
 SELECT
@@ -493,7 +487,7 @@ INNER JOIN Empresa em ON em.id_empresa = o.id_empresa
 LEFT JOIN Seguimiento s ON s.id_practica = p.id_practica;
 GO
 
--- Prácticas en curso cuyo ÚLTIMO seguimiento pide atención.
+-- Prácticas que requieren intervención
 CREATE VIEW vw_PracticasQueRequierenIntervencion
 AS
 SELECT
@@ -524,8 +518,7 @@ WHERE p.estado = 'EN_CURSO'
   AND s.estado_seguimiento IN ('EN_OBSERVACION', 'REQUIERE_INTERVENCION');
 GO
 
--- Embudo acumulativo: por oferta y estado, cuántas postulaciones
--- llegaron alguna vez a ese estado según el historial (no solo el estado actual).
+-- Embudo acumulativo de postulaciones
 CREATE VIEW vw_EmbudoPostulaciones
 AS
 SELECT
@@ -539,7 +532,7 @@ INNER JOIN Postulacion_Estado_Historial h ON h.id_postulacion = p.id_postulacion
 GROUP BY o.id_oferta, o.titulo, h.estado_nuevo;
 GO
 
--- Solo evaluaciones FINAL, para no mezclar con las parciales.
+-- Resultados finales por empresa
 CREATE VIEW vw_ResultadosEmpresa
 AS
 SELECT
@@ -558,7 +551,7 @@ LEFT JOIN Evaluacion ev
 GROUP BY em.id_empresa, em.razon_social;
 GO
 
--- Por la carrera de la postulación; solo evaluaciones FINAL.
+-- Resultados finales por carrera
 CREATE VIEW vw_ResultadosCarrera
 AS
 SELECT
@@ -577,8 +570,7 @@ LEFT JOIN Evaluacion ev
 GROUP BY c.id_carrera, c.nombre, c.plan_estudios;
 GO
 
--- Compara niveles: cuántos estudiantes alcanzan el nivel máximo
--- que piden las ofertas. Subconsultas agregadas, sin producto cartesiano.
+-- Brecha de competencias
 CREATE VIEW vw_BrechaCompetencias
 AS
 SELECT
@@ -633,8 +625,6 @@ GO
 
 /* ================================================================
    3. FUNCIÓN
-   Orientativa: no considera "obligatoria";
-   las obligatorias faltantes las informa usp_VerCompatibilidad.
    ================================================================ */
 
 CREATE FUNCTION fn_PorcentajeCompatibilidad (
@@ -674,9 +664,6 @@ GO
 
 /* ================================================================
    4. PROCEDIMIENTOS
-   Patrón de los que escriben: primero los chequeos (si uno no se cumple,
-   PRINT con el motivo y RETURN, sin guardar nada) y, si hay más de una
-   escritura, BEGIN TRY / TRANSACTION / CATCH con ROLLBACK.
    ================================================================ */
 
 CREATE PROCEDURE usp_RegistrarMateriaAprobada
@@ -907,7 +894,6 @@ BEGIN
         RETURN;
     END;
 
-    -- Al seleccionar, tiene que quedar alguna vacante libre.
     IF @estado_nuevo = 'SELECCIONADA'
     BEGIN
         SELECT @vacantes = vacantes FROM Oferta WHERE id_oferta = @id_oferta;
@@ -941,7 +927,7 @@ BEGIN
 END;
 GO
 
--- Si la postulación está EN_REVISION, la pasa a ENTREVISTA.
+-- Registro de entrevistas
 CREATE PROCEDURE usp_RegistrarEntrevista
     @id_postulacion INT,
     @fecha DATETIME,
@@ -996,7 +982,7 @@ BEGIN
 END;
 GO
 
--- Resuelve una entrevista PENDIENTE.
+-- Resultado de la entrevista
 CREATE PROCEDURE usp_ActualizarResultadoEntrevista
     @id_entrevista INT,
     @resultado VARCHAR(15),
@@ -1079,7 +1065,6 @@ BEGIN
            AND c.id_empresa = o.id_empresa
         WHERE p.id_postulacion = @id_postulacion
           AND c.estado = 'VIGENTE'
-          -- La práctica completa tiene que quedar dentro del convenio.
           AND c.fecha_inicio <= @fecha_inicio
           AND (c.fecha_fin IS NULL OR c.fecha_fin >= @fecha_fin_prevista)
     )
@@ -1087,7 +1072,6 @@ BEGIN
         PRINT 'La oferta no tiene un convenio vigente que cubra las fechas de la práctica.';
         RETURN;
     END;
-    -- Sin prácticas simultáneas del mismo estudiante.
     IF EXISTS (
         SELECT 1
         FROM Practica pr
@@ -1362,8 +1346,7 @@ BEGIN
 END;
 GO
 
--- Solo lectura: ofertas publicadas y vigentes de las carreras en que el
--- estudiante está ACTIVO, con su compatibilidad orientativa.
+-- Compatibilidad con ofertas vigentes
 CREATE PROCEDURE usp_VerCompatibilidad
     @id_estudiante INT
 AS
@@ -1421,12 +1404,6 @@ GO
 
 /* ================================================================
    5. TRIGGERS DE AUDITORÍA
-   Auditan Seguimiento y Evaluacion: ningún procedimiento modifica esas
-   filas, así que cualquier UPDATE es una corrección manual que conviene
-   registrar con su usuario. Postulacion y Practica no necesitan trigger:
-   sus cambios de estado quedan en sus tablas de historial.
-   Solo auditan si el valor cambió; el usuario lo completa el DEFAULT
-   ORIGINAL_LOGIN().
    ================================================================ */
 
 CREATE TRIGGER tr_Seguimiento_Auditoria
@@ -1464,8 +1441,6 @@ GO
 
 /* ================================================================
    6. ÍNDICES
-   PK y UNIQUE ya crean índice; por eso no se repiten (p. ej. Materia
-   por id_carrera queda cubierta por UQ_Materia_Carrera_Codigo).
    ================================================================ */
 
 CREATE INDEX IX_EstudianteCarrera_Carrera ON Estudiante_Carrera (id_carrera);

@@ -3,12 +3,9 @@ GO
 
 /* ================================================================
    CONSULTAS DE NEGOCIO
-   Consultas 15 a 19 usan funciones de ventana (ranking, vacantes,
-   pertinencia, tiempos entre etapas). Consulta 20: revisiones vencidas.
    ================================================================ */
 
--- 1. Cuantos estudiantes hay por carrera? (un estudiante puede estar en
---    varias carreras; incluye carreras sin estudiantes)
+-- 1. Estudiantes por carrera
 SELECT
     c.nombre AS carrera,
     c.plan_estudios,
@@ -19,8 +16,7 @@ LEFT JOIN Estudiante_Carrera ec ON ec.id_carrera = c.id_carrera
 GROUP BY c.nombre, c.plan_estudios
 ORDER BY cantidad_estudiantes DESC;
 
--- 2. Cuantas oportunidades vigentes (ofertas PUBLICADA) tiene cada carrera,
---    y cuantas son de pertinencia ALTA? (no cuenta CERRADA ni CANCELADA)
+-- 2. Ofertas publicadas y de pertinencia alta por carrera
 SELECT
     c.nombre AS carrera,
     c.plan_estudios,
@@ -32,7 +28,7 @@ LEFT JOIN Oferta o ON o.id_oferta = oc.id_oferta AND o.estado = 'PUBLICADA'
 GROUP BY c.nombre, c.plan_estudios
 ORDER BY cantidad_ofertas DESC;
 
--- 3. Que competencias son las mas solicitadas por las ofertas?
+-- 3. Competencias más solicitadas
 SELECT
     c.nombre AS competencia,
     COUNT(oc.id_oferta) AS cantidad_ofertas
@@ -42,7 +38,7 @@ LEFT JOIN Oferta_Competencia oc
 GROUP BY c.nombre
 ORDER BY cantidad_ofertas DESC;
 
--- 4. Que competencias declara cada estudiante y con que nivel?
+-- 4. Competencias declaradas por estudiante y nivel
 SELECT
     e.legajo,
     e.nombre,
@@ -61,12 +57,12 @@ INNER JOIN Competencia c
     ON c.id_competencia = ec.id_competencia
 ORDER BY e.apellido, e.nombre, c.nombre;
 
--- 5. Embudo: cuantas postulaciones hay por oferta y estado actual?
+-- 5. Embudo acumulativo de postulaciones por oferta
 SELECT *
 FROM vw_EmbudoPostulaciones
 ORDER BY titulo, estado;
 
--- 6. Que postulaciones todavia no tienen ninguna entrevista?
+-- 6. Postulaciones sin entrevista
 SELECT
     p.id_postulacion,
     e.legajo,
@@ -83,40 +79,37 @@ WHERE NOT EXISTS (
     WHERE en.id_postulacion = p.id_postulacion
 );
 
--- 7. Que practicas estan activas (PLANIFICADA o EN_CURSO)?
+-- 7. Prácticas activas
 SELECT *
 FROM vw_PracticasActivas
 ORDER BY fecha_inicio;
 
--- 8. Que practicas requieren intervencion de la facultad (segun su ultimo
---    seguimiento)?
+-- 8. Prácticas que requieren intervención de la facultad
 SELECT *
 FROM vw_PracticasQueRequierenIntervencion
 ORDER BY proxima_revision;
 
--- 9. Que resultados tiene cada empresa (practicas y promedios)?
+-- 9. Resultados por empresa
 SELECT *
 FROM vw_ResultadosEmpresa
 ORDER BY promedio_satisfaccion DESC;
 
--- 10. Que resultados tiene cada carrera (practicas y promedios)?
+-- 10. Resultados por carrera
 SELECT *
 FROM vw_ResultadosCarrera
 ORDER BY promedio_satisfaccion DESC;
 
--- 11. Cual es el avance academico de cada estudiante en cada carrera?
+-- 11. Avance académico por estudiante y carrera
 SELECT *
 FROM vw_AvanceAcademico
 ORDER BY porcentaje_avance DESC;
 
--- 12. Cual es la brecha de competencias (ofertas que la piden frente a
---     estudiantes que la declaran)?
+-- 12. Brecha de competencias
 SELECT *
 FROM vw_BrechaCompetencias
 ORDER BY ofertas_que_la_solicitan DESC;
 
--- 13. Cuales son los motivos de rechazo o retiro de postulaciones y quien
---     registro el cambio?
+-- 13. Motivos y responsables de rechazos y retiros
 SELECT
     p.id_postulacion,
     e.legajo,
@@ -131,8 +124,7 @@ INNER JOIN Oferta o ON o.id_oferta = p.id_oferta
 WHERE h.estado_nuevo IN ('RECHAZADA', 'RETIRADA')
 ORDER BY p.id_postulacion;
 
--- 14. Que empresas no tienen convenio vigente a hoy? (se compara contra
---     la fecha sin hora: un convenio que vence hoy sigue vigente)
+-- 14. Empresas sin convenio vigente
 SELECT
     e.id_empresa,
     e.razon_social,
@@ -151,8 +143,7 @@ WHERE NOT EXISTS (
    CONSULTAS CON FUNCIONES DE VENTANA
    ---------------------------------------------------------------- */
 
--- 15. Que carrera logra mayor satisfaccion en sus practicas? Ranking de
---     carreras por satisfaccion promedio (RANK: empates comparten puesto).
+-- 15. Ranking de carreras por satisfacción
 SELECT
     RANK() OVER (ORDER BY AVG(ev.puntaje_satisfaccion) DESC) AS puesto,
     c.nombre AS carrera,
@@ -166,8 +157,7 @@ INNER JOIN Evaluacion ev ON ev.id_practica = pr.id_practica
 GROUP BY c.id_carrera, c.nombre
 ORDER BY puesto, carrera;
 
--- 16. Cuantas vacantes abiertas tiene cada carrera y como se reparten por
---     pertinencia (ALTA/MEDIA/BAJA)? SUM OVER da el total por carrera.
+-- 16. Vacantes de ofertas publicadas por carrera y pertinencia
 SELECT
     c.nombre AS carrera,
     oc.pertinencia,
@@ -185,8 +175,7 @@ GROUP BY c.id_carrera, c.nombre, oc.pertinencia
 ORDER BY c.nombre,
     CASE oc.pertinencia WHEN 'ALTA' THEN 1 WHEN 'MEDIA' THEN 2 ELSE 3 END;
 
--- 17. Cual es la oferta mas demandada de cada carrera y con que pertinencia
---     la clasifica esa carrera? (ROW_NUMBER por carrera; desempata por id)
+-- 17. Oferta más demandada de cada carrera
 WITH demanda AS (
     SELECT
         oc.id_carrera,
@@ -214,8 +203,7 @@ INNER JOIN Carrera c ON c.id_carrera = d.id_carrera
 WHERE d.orden = 1
 ORDER BY d.postulaciones DESC, c.nombre;
 
--- 18. Cuanto tarda en promedio una postulacion en pasar de una etapa a la
---     siguiente? (LAG sobre el historial de estados, en dias)
+-- 18. Tiempo promedio entre estados de postulación
 WITH h AS (
     SELECT
         estado_anterior,
@@ -238,8 +226,7 @@ WHERE fecha_previa IS NOT NULL
 GROUP BY estado_anterior, estado_nuevo
 ORDER BY dias_promedio DESC;
 
--- 19. Cuanto tarda en promedio una practica en pasar de un estado al
---     siguiente (por ejemplo PLANIFICADA a EN_CURSO, EN_CURSO a FINALIZADA)?
+-- 19. Tiempo promedio entre estados de práctica
 WITH h AS (
     SELECT
         estado_anterior,
@@ -262,8 +249,7 @@ WHERE fecha_previa IS NOT NULL
 GROUP BY estado_anterior, estado_nuevo
 ORDER BY dias_promedio DESC;
 
--- 20. Que practicas EN_CURSO tienen la revision de seguimiento vencida?
---     (se toma el ultimo seguimiento de cada practica)
+-- 20. Prácticas en curso con revisión vencida
 WITH ultimo AS (
     SELECT
         s.*,
