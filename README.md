@@ -7,10 +7,10 @@ Base de datos en Microsoft SQL Server para gestionar carreras, estudiantes, empr
 - 20 tablas.
 - 9 vistas.
 - 1 función de compatibilidad.
-- 14 procedimientos almacenados.
+- 22 procedimientos almacenados, incluido el CRUD de Competencia y Empresa.
 - 2 triggers de auditoría.
 - 20 consultas de negocio.
-- 26 pruebas de integridad.
+- 30 pruebas de integridad.
 - Un mínimo de 10 registros ficticios por tabla.
 
 ## Instalación

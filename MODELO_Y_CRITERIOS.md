@@ -28,5 +28,6 @@ Los procedimientos controlan las reglas antes de guardar: si una no se cumple, m
 - Crear una práctica exige estudiante ACTIVO en la carrera, que termine dentro del convenio y que no tenga otra práctica activa.
 - Cerrar una práctica exige fecha de fin real y evaluaciones FINAL de estudiante y empresa.
 - Registrar una materia aprobada exige que la materia sea de una carrera del estudiante.
+- Competencia y Empresa tienen CRUD completo (Insert, Update, Delete y Read). La baja se rechaza si el registro está en uso: una competencia declarada por estudiantes o pedida por ofertas, o una empresa con convenios u ofertas.
 
 Las consultas producen información sobre oportunidades por carrera, resultados por empresa y carrera, brechas de competencias, rankings, vacantes por pertinencia, tiempos entre etapas, motivos de rechazo o retiro, prácticas que requieren intervención y revisiones vencidas.
