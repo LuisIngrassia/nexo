@@ -1419,6 +1419,176 @@ BEGIN
 END;
 GO
 
+-- ----------------------------------------------------------------
+-- CRUD de Competencia y Empresa: alta, modificación, baja y lectura.
+-- La baja se rechaza si el registro está en uso.
+-- ----------------------------------------------------------------
+
+CREATE PROCEDURE usp_Competencia_Insert
+    @nombre VARCHAR(100),
+    @categoria VARCHAR(50),
+    @descripcion VARCHAR(500)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO Competencia (nombre, categoria, descripcion)
+    VALUES (@nombre, @categoria, @descripcion);
+END;
+GO
+
+CREATE PROCEDURE usp_Competencia_Update
+    @id_competencia INT,
+    @nombre VARCHAR(100),
+    @categoria VARCHAR(50),
+    @descripcion VARCHAR(500),
+    @activo BIT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Competencia WHERE id_competencia = @id_competencia)
+    BEGIN
+        PRINT 'La competencia no existe.';
+        RETURN;
+    END;
+
+    UPDATE Competencia
+    SET nombre = @nombre,
+        categoria = @categoria,
+        descripcion = @descripcion,
+        activo = @activo
+    WHERE id_competencia = @id_competencia;
+END;
+GO
+
+CREATE PROCEDURE usp_Competencia_Delete
+    @id_competencia INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Competencia WHERE id_competencia = @id_competencia)
+    BEGIN
+        PRINT 'La competencia no existe.';
+        RETURN;
+    END;
+    IF EXISTS (SELECT 1 FROM Estudiante_Competencia WHERE id_competencia = @id_competencia)
+    BEGIN
+        PRINT 'No se puede borrar: hay estudiantes que la declararon.';
+        RETURN;
+    END;
+    IF EXISTS (SELECT 1 FROM Oferta_Competencia WHERE id_competencia = @id_competencia)
+    BEGIN
+        PRINT 'No se puede borrar: hay ofertas que la piden.';
+        RETURN;
+    END;
+
+    DELETE FROM Competencia
+    WHERE id_competencia = @id_competencia;
+END;
+GO
+
+-- Sin parámetro devuelve todas; con un id, solo esa.
+CREATE PROCEDURE usp_Competencia_Read
+    @id_competencia INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT id_competencia, nombre, categoria, descripcion, activo
+    FROM Competencia
+    WHERE @id_competencia IS NULL OR id_competencia = @id_competencia
+    ORDER BY nombre;
+END;
+GO
+
+CREATE PROCEDURE usp_Empresa_Insert
+    @cuit VARCHAR(20),
+    @razon_social VARCHAR(120),
+    @sector VARCHAR(80),
+    @tamano VARCHAR(30),
+    @ciudad VARCHAR(80)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- estado_vinculo toma su valor por defecto: PROSPECTO.
+    INSERT INTO Empresa (cuit, razon_social, sector, tamano, ciudad)
+    VALUES (@cuit, @razon_social, @sector, @tamano, @ciudad);
+END;
+GO
+
+CREATE PROCEDURE usp_Empresa_Update
+    @id_empresa INT,
+    @cuit VARCHAR(20),
+    @razon_social VARCHAR(120),
+    @sector VARCHAR(80),
+    @tamano VARCHAR(30),
+    @ciudad VARCHAR(80),
+    @estado_vinculo VARCHAR(15)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Empresa WHERE id_empresa = @id_empresa)
+    BEGIN
+        PRINT 'La empresa no existe.';
+        RETURN;
+    END;
+
+    UPDATE Empresa
+    SET cuit = @cuit,
+        razon_social = @razon_social,
+        sector = @sector,
+        tamano = @tamano,
+        ciudad = @ciudad,
+        estado_vinculo = @estado_vinculo
+    WHERE id_empresa = @id_empresa;
+END;
+GO
+
+CREATE PROCEDURE usp_Empresa_Delete
+    @id_empresa INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Empresa WHERE id_empresa = @id_empresa)
+    BEGIN
+        PRINT 'La empresa no existe.';
+        RETURN;
+    END;
+    IF EXISTS (SELECT 1 FROM Convenio WHERE id_empresa = @id_empresa)
+    BEGIN
+        PRINT 'No se puede borrar: la empresa tiene convenios.';
+        RETURN;
+    END;
+    IF EXISTS (SELECT 1 FROM Oferta WHERE id_empresa = @id_empresa)
+    BEGIN
+        PRINT 'No se puede borrar: la empresa tiene ofertas.';
+        RETURN;
+    END;
+
+    DELETE FROM Empresa
+    WHERE id_empresa = @id_empresa;
+END;
+GO
+
+-- Sin parámetro devuelve todas; con un id, solo esa.
+CREATE PROCEDURE usp_Empresa_Read
+    @id_empresa INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT id_empresa, cuit, razon_social, sector, tamano, ciudad, estado_vinculo
+    FROM Empresa
+    WHERE @id_empresa IS NULL OR id_empresa = @id_empresa
+    ORDER BY razon_social;
+END;
+GO
+
 /* ================================================================
    5. TRIGGERS DE AUDITORÍA
    Auditan Seguimiento y Evaluacion: ningún procedimiento modifica esas

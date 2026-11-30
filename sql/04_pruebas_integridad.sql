@@ -2,7 +2,8 @@
    NexoAcademico - 04_pruebas_integridad.sql
    Intenta cargar datos incorrectos y comprueba que la base los rechaza
    (tipo de dato, CHECK, NULL, UNIQUE/PK y claves foráneas). Al final hay
-   algunos casos felices que deben funcionar.
+   algunos casos felices que deben funcionar y las pruebas del CRUD de
+   Competencia y Empresa.
 
    NO modifica datos: cada prueba va dentro de BEGIN TRANSACTION y termina
    con ROLLBACK, así la base queda igual que antes.
@@ -478,5 +479,106 @@ END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
     PRINT 'FALLA - Prueba 26: ' + ERROR_MESSAGE();
+END CATCH;
+GO
+
+/* ----------------------------------------------------------------
+   8. CRUD DE COMPETENCIA Y EMPRESA
+   ---------------------------------------------------------------- */
+
+-- Prueba 27: alta, modificación, lectura y baja de una competencia
+-- Resultado esperado: cada paso deja el dato como se pide.
+BEGIN TRY
+    -- El ROLLBACK deja los datos como estaban.
+    BEGIN TRANSACTION;
+    DECLARE @id INT;
+    EXEC usp_Competencia_Insert @nombre = 'Prueba CRUD', @categoria = 'Técnica', @descripcion = NULL;
+    SELECT @id = id_competencia FROM Competencia WHERE nombre = 'Prueba CRUD';
+    EXEC usp_Competencia_Update @id_competencia = @id, @nombre = 'Prueba CRUD 2',
+        @categoria = 'Técnica', @descripcion = 'Modificada', @activo = 1;
+    EXEC usp_Competencia_Read @id_competencia = @id;
+    IF NOT EXISTS (SELECT 1 FROM Competencia WHERE id_competencia = @id AND nombre = 'Prueba CRUD 2')
+        PRINT 'FALLA - Prueba 27: la competencia no se modificó';
+    ELSE
+    BEGIN
+        EXEC usp_Competencia_Delete @id_competencia = @id;
+        IF EXISTS (SELECT 1 FROM Competencia WHERE id_competencia = @id)
+            PRINT 'FALLA - Prueba 27: la competencia no se borró';
+        ELSE
+            PRINT 'OK - Prueba 27: alta, modificación, lectura y baja de una competencia';
+    END;
+    ROLLBACK TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    PRINT 'FALLA - Prueba 27: ' + ERROR_MESSAGE();
+END CATCH;
+GO
+
+-- Prueba 28: alta, modificación, lectura y baja de una empresa
+-- Resultado esperado: cada paso deja el dato como se pide.
+BEGIN TRY
+    -- El ROLLBACK deja los datos como estaban.
+    BEGIN TRANSACTION;
+    DECLARE @id INT;
+    EXEC usp_Empresa_Insert @cuit = '30-99999999-9', @razon_social = 'Empresa Prueba',
+        @sector = 'Software', @tamano = NULL, @ciudad = 'Buenos Aires';
+    SELECT @id = id_empresa FROM Empresa WHERE cuit = '30-99999999-9';
+    EXEC usp_Empresa_Update @id_empresa = @id, @cuit = '30-99999999-9', @razon_social = 'Empresa Prueba',
+        @sector = 'Software', @tamano = 'PyME', @ciudad = 'Buenos Aires', @estado_vinculo = 'ACTIVA';
+    EXEC usp_Empresa_Read @id_empresa = @id;
+    IF NOT EXISTS (SELECT 1 FROM Empresa WHERE id_empresa = @id AND estado_vinculo = 'ACTIVA')
+        PRINT 'FALLA - Prueba 28: la empresa no se modificó';
+    ELSE
+    BEGIN
+        EXEC usp_Empresa_Delete @id_empresa = @id;
+        IF EXISTS (SELECT 1 FROM Empresa WHERE id_empresa = @id)
+            PRINT 'FALLA - Prueba 28: la empresa no se borró';
+        ELSE
+            PRINT 'OK - Prueba 28: alta, modificación, lectura y baja de una empresa';
+    END;
+    ROLLBACK TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    PRINT 'FALLA - Prueba 28: ' + ERROR_MESSAGE();
+END CATCH;
+GO
+
+-- Prueba 29: no se borra una competencia que piden las ofertas
+-- Resultado esperado: el procedimiento avisa el motivo y la competencia sigue.
+BEGIN TRY
+    -- El ROLLBACK deja los datos como estaban.
+    BEGIN TRANSACTION;
+    -- La competencia 1 (SQL) la declaran estudiantes y la piden ofertas.
+    EXEC usp_Competencia_Delete @id_competencia = 1;
+    IF EXISTS (SELECT 1 FROM Competencia WHERE id_competencia = 1)
+        PRINT 'OK - Prueba 29: no se borra una competencia en uso';
+    ELSE
+        PRINT 'FALLA - Prueba 29: se borró una competencia en uso';
+    ROLLBACK TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    PRINT 'FALLA - Prueba 29: ' + ERROR_MESSAGE();
+END CATCH;
+GO
+
+-- Prueba 30: no se borra una empresa que tiene convenios
+-- Resultado esperado: el procedimiento avisa el motivo y la empresa sigue.
+BEGIN TRY
+    -- El ROLLBACK deja los datos como estaban.
+    BEGIN TRANSACTION;
+    -- La empresa 1 (Datos del Sur SA) tiene convenios.
+    EXEC usp_Empresa_Delete @id_empresa = 1;
+    IF EXISTS (SELECT 1 FROM Empresa WHERE id_empresa = 1)
+        PRINT 'OK - Prueba 30: no se borra una empresa con convenios';
+    ELSE
+        PRINT 'FALLA - Prueba 30: se borró una empresa con convenios';
+    ROLLBACK TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    PRINT 'FALLA - Prueba 30: ' + ERROR_MESSAGE();
 END CATCH;
 GO
